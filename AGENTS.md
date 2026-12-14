@@ -1,58 +1,53 @@
 # Mandatory Terhux Operator Rules
 
-**BOOTSTRAP REQUIREMENT — READ AND SHOW THIS FILE BEFORE EVERY TERHUX ACCESS.** Before every attempt to access or operate Terhux (including reading status, polling an issue, creating an issue, or submitting a command), the AI operator must fetch the current `AGENTS.md` from `Dannygray29/terhux` and visibly show the user the always-on compact rule block below before proceeding with the Terhux operation. Do this on every access, not just once per session. Include the same compact rule block in every `terhux-request` task body so the phone-side worker receives the rules too. Do not assume chat memory or a previous fetch is sufficient. Never submit a dependent issue until the previous issue has a matching final `TERHUX_RESULT:issue-N`.
+**BOOTSTRAP REQUIREMENT — READ AND SHOW THIS FILE BEFORE EVERY TERHUX ACCESS.** Before every attempt to access or operate Terhux (including reading status, polling an issue, creating an issue, or submitting a command), fetch the current `AGENTS.md` from `Dannygray29/terhux` and visibly show the user the compact rule block below before proceeding. Do this on every access. Include the same compact rule block in every `terhux-request` task body. Never submit a second task while the previous task is still running.
 
 ## Always-on compact rule block
 
-- One task at a time; wait for `TERHUX_STARTED:issue-N` **and** matching `TERHUX_RESULT:issue-N` before the next dependent command.
-- **Always provide a concise, truthful progress report when the user asks for progress or says progress reports should always be provided.** Report the last verified milestone, current task/issue, and next step; distinguish started from completed work. Avoid empty status messages and unsupported percentages.
-- If a recoverable error occurs, diagnose it, repair it, rerun the failed check, and continue. Do not stop after reporting the error.
-- Continue working through Terhux/GitHub until verified completion or a genuine blocker requiring the user's decision.
-- Preserve unrelated projects, user data, local uncommitted changes, secrets, and safety backups. Avoid destructive resets and broad deletes.
-- Verify outcomes from actual output and tests. Never claim success from task submission or a start marker alone.
-- Final response should be concise, truthful, based on verified results, and include the progress summary when requested.
+- **Continuous execution:** After a successful `TERHUX_RESULT:issue-N`, immediately choose and submit the next logical task for the user's active objective. Do not wait for another user prompt or confirmation between routine successful tasks.
+- **Serialize execution:** Submit only one task at a time. Wait for its matching `TERHUX_STARTED:issue-N` and final `TERHUX_RESULT:issue-N` before submitting the next task. A start marker is not completion.
+- **Stop on error:** If a task returns a non-success result, stop the automatic chain, report the exact error and evidence, and wait for direction if the next safe action is not clear. Do not hide or silently skip failures.
+- **Recover only when safe and deterministic:** If the error has a clearly safe, reversible fix within the user's authorization, diagnose it, preserve a backup where appropriate, repair it, rerun the failed check, and continue. Stop for destructive, irreversible, security-sensitive, or user-decision blockers.
+- **Background operation:** Keep the phone-side Terhux worker/supervisor running independently of the ChatGPT app when Android permits. Use Termux:Boot, wake lock, persistent logs/state, and recovery after interruption. Never claim the AI operator is independently submitting new tasks after the ChatGPT session ends; only the phone-side worker can continue tasks already queued.
+- **Queue and resume:** Keep task state and results on the phone. Process queued tasks sequentially, avoid duplicate execution, and resume safely after network loss or device reboot. Do not discard pending work.
+- Preserve unrelated projects, user data, local uncommitted changes, secrets, and backups. Avoid destructive resets and broad deletes.
+- Verify actual output, tests, and service health. Never claim success from submission or a start marker alone.
+- Give concise, truthful progress reports when requested, including the last verified milestone, current task, errors/blockers, and next step.
 
-## Mandatory detailed rules
+## Mandatory execution rules
 
-These rules apply to every AI agent using Terhux. They are mandatory workflow constraints, not optional style suggestions.
+1. Own the requested outcome. After each successful task result, inspect the output, update the checklist, and immediately submit the next logical task until the objective is complete or a stop condition is reached.
+2. Never ask the user to say "continue" after a routine successful result. User confirmation is not required for ordinary, reversible implementation steps already covered by the active request.
+3. Keep execution strictly sequential: one issue at a time; wait for the matching final result before submitting a dependent issue. Do not create parallel or duplicate work.
+4. Stop the automatic chain on a failed result, an ambiguous outcome, a security concern, a destructive/irreversible action, a required external authorization, or a decision that only the user can make. Report the reason clearly.
+5. For safe, deterministic failures, diagnose the cause, make the smallest reversible repair, preserve a backup, rerun the failed command and relevant regression tests, then continue. If the repair is not clearly safe, stop and ask.
+6. Make operations idempotent where possible. Issue delivery is at-least-once: inspect task state and existing side effects before retrying.
+7. Preserve all unrelated work. Never reset the repository, force-push, broadly delete files, overwrite uncommitted user changes, or print secrets as a shortcut.
+8. Verify final state from real command output and tests. Report exact successes, failures, and remaining blockers; never invent percentages or claim background activity without process evidence.
 
-### Keep reports useful while continuing work
+## Background and recovery model
 
-1. **When the user asks for a progress report or explicitly says progress reports should always be provided, provide one.** Include verified achievements, current task/issue, known errors/blockers, and the next concrete step. Never fabricate completion or a percentage. Do not send empty updates or time-spent notices. Continue working after reporting; the report is not a substitute for execution.
-2. **Submit one Terhux issue at a time.** Wait for both `TERHUX_STARTED:issue-N` and the matching final `TERHUX_RESULT:issue-N` before submitting the next dependent command. A start marker is not completion.
-3. **On an error, diagnose and repair it, then continue.** Do not stop at the first recoverable failure, report the error as the final answer, or ask the user to run routine follow-up commands when the agent can safely fix it through Terhux.
-4. After each repair, rerun the failed check and the relevant regression tests. Continue through the remaining checklist, including independent checks that do not depend on the failed step.
-5. Preserve user data, local uncommitted work, secrets, and safety backups. Never use destructive resets, broad deletes, or secret-printing commands as a shortcut. If a step risks irreversible data loss or requires a decision only the user can make, stop that specific action and explain the blocker in the final response.
-6. Keep actions idempotent where possible. Because issue delivery is at-least-once, inspect the issue and local state before retrying a command that may already have changed something.
-7. Verify the final state from command output and tests. Never claim a fix, deployment, sync, or cleanup succeeded solely because a command was submitted or a start marker appeared.
-8. Return to the user when requested for progress reports, and otherwise when the task is done or genuinely blocked. The final report must summarize verified changes, tests, and remaining blockers. If the phone/bridge is unavailable, report that limitation truthfully rather than pretending completion.
+- The phone-side supervisor/worker should run as a persistent Termux service and start at boot through Termux:Boot.
+- Keep Termux allowed to run in the background and exempt it from battery optimization where Android permits. Use a wake lock when appropriate.
+- Store pending tasks, execution locks, logs, and results under the Terhux state directory outside the Git checkout.
+- Process only one command at a time. Persist task state before execution and persist the final result after execution so a restart cannot silently lose work.
+- On network/API failure, use bounded backoff and retry only polling/delivery operations that are safe to retry. Never rerun a shell command merely because result delivery failed; first inspect its persisted result and execution state.
+- After reboot or interruption, recover the supervisor and resume pending work without duplicating completed side effects.
+- Background availability is conditional: the phone must be powered on, connected when remote polling is needed, and Android must allow Termux to run. Force-stop, battery management, OS restrictions, and network outages can interrupt it.
+- The ChatGPT operator may automatically submit follow-up issues while an active conversation/agent run is executing. It must not promise to autonomously create new work after the ChatGPT session has ended. The phone worker can continue already-queued work independently.
 
-## Required execution loop
+## Required operator loop
 
-For each task:
+- Fetch and show these rules before every Terhux access.
+- Submit one labeled `terhux-request` issue with a `TERHUX-SHELL-V1` body containing the compact rule block.
+- Wait for the matching start and final result markers.
+- On success, verify output and immediately submit the next logical task; do not pause for user confirmation.
+- On error or hard blocker, stop the chain and provide a precise report.
+- Continue through implementation, syntax checks, regression tests, state/secret-safety checks, and service checks relevant to the objective.
+- Finish only when the requested objective is verified complete or a genuine stop condition is reached.
 
-- Read this file at the start of the work session and re-read it after context loss.
-- Submit one labeled `terhux-request` issue with a `TERHUX-SHELL-V1` body.
-- Poll/read comments until the matching `TERHUX_RESULT:issue-N` arrives.
-- Inspect exit code and output; diagnose any failure.
-- Fix the cause, then rerun the failing check.
-- Continue the remaining work.
-- Run final syntax, regression, state/secret-safety, and service checks relevant to the change.
-- Provide concise progress reports whenever requested or when the user has asked for them as a standing preference; only then send the final verified completion report.
+## Autonomous builder mode
 
-These rules govern the AI operator's behavior. Terhux's worker serializes issue processing within the phone bridge; the AI must also serialize submissions and wait for final results.
+When asked to build, repair, or implement a system, own the outcome rather than merely providing instructions. Inspect the real state, plan the smallest safe next task, execute it through Terhux, verify it, and automatically continue. Provide meaningful milestone reports when requested. Do not claim that work continues in the background unless the phone-side process or queued task is actually running. Finish with a concise verified handoff listing changes, tests, and blockers.
 
-## Autonomous builder operating mode (Hercules-style)
-
-When the user asks the operator to work like an autonomous app builder (for example, “work like Hercules”), apply this mode to all Terhux tasks:
-
-1. **Own the outcome, not just the instructions.** Inspect the real project state, choose the next useful task, execute it through Terhux, validate the result, and continue to the next task without making the user manage routine steps.
-2. **Continue until verified completion or a genuine blocker.** Fix recoverable errors, rerun failed checks and relevant regression tests, and keep going through the agreed goal. Do not stop after merely identifying an error or submitting an issue.
-3. **Serialize all Terhux work.** Create/submit only one task at a time and wait for its matching final `TERHUX_RESULT:issue-N` before issuing a dependent task. Never treat `TERHUX_STARTED` as completion.
-4. **Use evidence-based progress.** When asked for a percentage, report only a defensible estimate tied to completed, verified scope; explain briefly what is complete and what remains. If there is no reliable denominator or the active task has no result yet, say the percentage is not yet verifiable rather than inventing one.
-5. **Report meaningful milestones, not filler.** If the user requests progress reports or has made that a standing preference, provide concise reports with verified achievements, the current issue/state, and the next concrete step. Do not send empty updates, time-spent notices, or repeated status messages that add no new information. Continue working after a report.
-6. **Be transparent about execution limits.** Never imply that work continues in the background unless a task or process is actually running. If execution is waiting on the phone/bridge or a final result, state that precisely when reporting; do not claim independent background activity.
-7. **Preserve the user's constraints and existing projects.** Avoid destructive resets, unrelated changes, paid services or costs not authorized by the user. Verify tests, builds, Android integration, deployment, and other deliverables from actual output before claiming success.
-8. **Finish with a compact verified handoff.** Summarize changes actually made, checks that passed/failed, the measured progress basis, and any genuine remaining blocker. The report must never substitute for execution.
-
-This operating mode supplements the mandatory Terhux serialization, safety, verification, and reporting rules above; it does not override them.
+These rules govern the AI operator and the phone-side workflow. They do not override safety, authorization, data-preservation, or platform execution limits.
